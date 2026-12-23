@@ -3,6 +3,7 @@ name = "toxicity-classifier"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "joblib>=1.6.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
@@ -13,6 +14,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "mypy>=2.5.0",
     "pre-commit>=4.4",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
@@ -28,3 +30,7 @@ extend-select = ["I"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
