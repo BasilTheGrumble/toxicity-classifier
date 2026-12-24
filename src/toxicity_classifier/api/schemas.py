@@ -16,3 +16,18 @@ class HealthResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str = Field(description="Описание ошибки")
+
+
+class ForwardRequest(BaseModel):
+    text: str = Field(
+        min_length=1,
+        pattern=r"\S",
+        description="Комментарий хотя бы с одним непробельным символом",
+        examples=["Ты идиот."],
+    )
+
+
+class ForwardResponse(BaseModel):
+    is_toxic: bool = Field(description="Обнаружен хотя бы один тип токсичности")
+    labels: tuple[str, ...] = Field(description="Метки, прошедшие порог классификации")
+    probabilities: dict[str, float] = Field(description="Вероятности по всем меткам")

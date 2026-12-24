@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from toxicity_classifier.main import app
+from toxicity_classifier.services.inference import Prediction
 
 
 @pytest.fixture
@@ -40,3 +41,35 @@ def test_health_without_classifier(client: TestClient) -> None:
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Модель недоступна"}
+
+
+def test_forward(client: TestClient) -> None:
+    text = "  Ты идиот, я тебя убью.  "
+    probabilities = {"insult": 0.4, "threat": 0.8, "obscenity": 0.01}
+
+    with patch.object(app.state.classifier, "predict") as predict:
+        predict.return_value = Prediction(
+            labels=("insult", "threat"),
+            probabilities=probabilities,
+        )
+        response = client.post("/forward", json={"text": text})
+
+    predict.assert_called_once_with(text)
+    assert response.status_code == 200
+    assert response.json() == {
+        "is_toxic": True,
+        "labels": ["insult", "threat"],
+        "probabilities": probabilities,
+    }
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"text": ""}, {"text": " \t\n"}, {"text": None}, {"text": 42}],
+)
+def test_forward_invalid_input(client: TestClient, payload: dict[str, object]) -> None:
+    with patch.object(app.state.classifier, "predict") as predict:
+        response = client.post("/forward", json=payload)
+
+    assert response.status_code == 422
+    predict.assert_not_called()

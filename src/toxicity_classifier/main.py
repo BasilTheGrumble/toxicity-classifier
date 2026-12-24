@@ -4,7 +4,7 @@ from importlib.metadata import version
 
 from fastapi import FastAPI
 
-from toxicity_classifier.api.routers import service
+from toxicity_classifier.api.routers import predictions, service
 from toxicity_classifier.config import Settings
 from toxicity_classifier.services.inference import ToxicityClassifier
 
@@ -35,3 +35,4 @@ app = FastAPI(
 )
 
 app.include_router(service.router)
+app.include_router(predictions.router)
