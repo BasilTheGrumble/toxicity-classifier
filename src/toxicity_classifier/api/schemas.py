@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class InfoResponse(BaseModel):
@@ -21,10 +21,18 @@ class ErrorResponse(BaseModel):
 class ForwardRequest(BaseModel):
     text: str = Field(
         min_length=1,
-        pattern=r"\S",
         description="Комментарий хотя бы с одним непробельным символом",
         examples=["Ты идиот."],
     )
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Комментарий не должен быть пустым")
+        if "\x00" in value:
+            raise ValueError("Комментарий содержит нулевой символ")
+        return value
 
 
 class ForwardResponse(BaseModel):

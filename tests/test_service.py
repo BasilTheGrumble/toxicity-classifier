@@ -65,7 +65,15 @@ def test_forward(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "payload",
-    [{}, {"text": ""}, {"text": " \t\n"}, {"text": None}, {"text": 42}],
+    [
+        {},
+        {"text": ""},
+        {"text": " \t\n"},
+        {"text": None},
+        {"text": 42},
+        {"text": "\x1c"},
+        {"text": "тест\x00текст"},
+    ],
 )
 def test_forward_invalid_input(client: TestClient, payload: dict[str, object]) -> None:
     with patch.object(app.state.classifier, "predict") as predict:
