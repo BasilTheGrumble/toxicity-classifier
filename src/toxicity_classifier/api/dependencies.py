@@ -1,4 +1,8 @@
+from collections.abc import Iterator
+
 from fastapi import HTTPException, Request, status
+from sqlalchemy import exc
+from sqlalchemy.orm import Session, sessionmaker
 
 from toxicity_classifier.config import Settings
 from toxicity_classifier.services.inference import ToxicityClassifier
@@ -19,3 +23,15 @@ async def get_classifier(request: Request) -> ToxicityClassifier:
         )
 
     return classifier
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    factory: sessionmaker[Session] = request.app.state.session_factory
+    try:
+        with factory() as session:
+            yield session
+    except (exc.InterfaceError, exc.OperationalError, exc.TimeoutError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="База данных недоступна",
+        ) from error

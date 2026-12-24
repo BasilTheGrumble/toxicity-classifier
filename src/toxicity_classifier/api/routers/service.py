@@ -1,10 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.orm import Session
 
-from toxicity_classifier.api.dependencies import get_classifier, get_settings
+from toxicity_classifier.api.dependencies import get_classifier, get_session, get_settings
 from toxicity_classifier.api.schemas import ErrorResponse, HealthResponse, InfoResponse
 from toxicity_classifier.config import Settings
+from toxicity_classifier.db.predictions import check_predictions_table
 from toxicity_classifier.services.inference import TARGETS
 
 router = APIRouter(tags=["Сервис"])
@@ -31,9 +34,17 @@ async def get_info(settings: Annotated[Settings, Depends(get_settings)]) -> Info
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ErrorResponse,
-            "description": "Модель недоступна",
+            "description": "Модель или база данных недоступна",
         }
     },
 )
-async def get_health() -> HealthResponse:
+def get_health(session: Annotated[Session, Depends(get_session)]) -> HealthResponse:
+    try:
+        check_predictions_table(session)
+    except ProgrammingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Таблица предсказаний недоступна",
+        ) from exc
+
     return HealthResponse(status="ok")
