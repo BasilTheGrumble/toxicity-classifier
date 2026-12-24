@@ -1,0 +1,24 @@
+name: toxicity-classifier
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${TOXICITY_DB_NAME:?Set TOXICITY_DB_NAME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      TOXICITY_DB_USER: ${TOXICITY_DB_USER:?Set TOXICITY_DB_USER}
+      TOXICITY_DB_PASSWORD: ${TOXICITY_DB_PASSWORD:?Set TOXICITY_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${TOXICITY_DB_PORT:?Set TOXICITY_DB_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U postgres -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:
