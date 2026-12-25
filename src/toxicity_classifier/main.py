@@ -2,10 +2,13 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from toxicity_classifier.api.routers import predictions, service
-from toxicity_classifier.config import DatabaseSettings, Settings
+from toxicity_classifier.api.routers import auth, predictions, service
+from toxicity_classifier.config import AuthSettings, DatabaseSettings, Settings
 from toxicity_classifier.db.session import create_db_engine, create_session_factory
 from toxicity_classifier.services.inference import ToxicityClassifier
 
@@ -14,6 +17,7 @@ from toxicity_classifier.services.inference import ToxicityClassifier
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = Settings()
     db_settings = DatabaseSettings()
+    auth_settings = AuthSettings()
     classifier = ToxicityClassifier(
         settings.model_path,
         expected_sha256=settings.model_sha256,
@@ -23,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     engine = create_db_engine(db_settings)
     app.state.session_factory = create_session_factory(engine)
     app.state.settings = settings
+    app.state.auth_settings = auth_settings
     app.state.classifier = classifier
 
     try:
@@ -30,15 +35,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     finally:
         engine.dispose()
         del app.state.classifier
+        del app.state.auth_settings
         del app.state.settings
         del app.state.session_factory
 
 
-app = FastAPI(
-    title="Классификация токсичных комментариев",
-    version=version("toxicity-classifier"),
-    lifespan=lifespan,
-)
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="Классификация токсичных комментариев",
+        version=version("toxicity-classifier"),
+        lifespan=lifespan,
+    )
 
-app.include_router(service.router)
-app.include_router(predictions.router)
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> Response:
+        if request.scope.get("endpoint") is auth.issue_token:
+            return JSONResponse(status_code=422, content={"detail": "Некорректный запрос токена"})
+        return await request_validation_exception_handler(request, exc)
+
+    app.include_router(service.router)
+    app.include_router(predictions.router)
+    app.include_router(auth.router)
+    return app
+
+
+app = create_app()

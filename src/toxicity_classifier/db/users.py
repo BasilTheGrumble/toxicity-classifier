@@ -5,6 +5,10 @@ from sqlalchemy.orm import Session
 from toxicity_classifier.db.models import UserRecord, UserRole
 
 
+def get_user_by_id(session: Session, user_id: int) -> UserRecord | None:
+    return session.get(UserRecord, user_id)
+
+
 def get_user_by_username(session: Session, username: str) -> UserRecord | None:
     return session.scalar(select(UserRecord).where(UserRecord.username == username))
 

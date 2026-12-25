@@ -1,6 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+
+from toxicity_classifier.db.models import UserRole
 
 
 class InfoResponse(BaseModel):
@@ -39,3 +41,20 @@ class ForwardResponse(BaseModel):
     is_toxic: bool = Field(description="Обнаружен хотя бы один тип токсичности")
     labels: tuple[str, ...] = Field(description="Метки, прошедшие порог классификации")
     probabilities: dict[str, float] = Field(description="Вероятности по всем меткам")
+
+
+class TokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=1, max_length=32, pattern=r"^[^\x00]+$")
+    password: SecretStr = Field(min_length=1)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+
+class UserResponse(BaseModel):
+    username: str
+    role: UserRole
