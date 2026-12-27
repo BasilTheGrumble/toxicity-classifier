@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from toxicity_classifier.api.dependencies import (
@@ -8,6 +8,7 @@ from toxicity_classifier.api.dependencies import (
     get_current_user,
     get_session,
     get_settings,
+    require_admin,
 )
 from toxicity_classifier.api.schemas import (
     ErrorResponse,
@@ -17,7 +18,12 @@ from toxicity_classifier.api.schemas import (
     HistoryResponse,
 )
 from toxicity_classifier.config import Settings
-from toxicity_classifier.db.predictions import HistoryCategory, list_predictions, save_prediction
+from toxicity_classifier.db.predictions import (
+    HistoryCategory,
+    delete_predictions,
+    list_predictions,
+    save_prediction,
+)
 from toxicity_classifier.services.inference import ToxicityClassifier
 
 router = APIRouter(tags=["Предсказания"])
@@ -92,3 +98,32 @@ def get_history(
     ]
     response.headers["Cache-Control"] = "no-store"
     return HistoryResponse(total=total, limit=limit, offset=offset, items=items)
+
+
+async def validate_delete_request(request: Request) -> None:
+    if request.query_params or await request.body():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Для очистки всей истории отправьте запрос без параметров и тела.",
+        )
+
+
+@router.delete(
+    "/history",
+    summary="Очистить историю предсказаний",
+    description=(
+        "Только для admin. Удаляет все предсказания без возможности восстановления "
+        "через API. Фильтры и тело запроса не поддерживаются."
+    ),
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    dependencies=[Depends(require_admin), Depends(validate_delete_request)],
+    responses={
+        400: {"model": ErrorResponse, "description": "Переданы параметры или тело запроса"},
+        401: {"model": ErrorResponse, "description": "Требуется действительный токен"},
+        403: {"model": ErrorResponse, "description": "Недостаточно прав"},
+        503: {"model": ErrorResponse, "description": "База данных недоступна"},
+    },
+)
+def delete_history(session: Annotated[Session, Depends(get_session)]) -> None:
+    delete_predictions(session)

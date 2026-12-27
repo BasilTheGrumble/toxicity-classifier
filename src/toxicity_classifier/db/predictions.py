@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from enum import StrEnum
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from toxicity_classifier.db.models import PredictionRecord
@@ -64,3 +64,8 @@ def list_predictions(
         .offset(offset)
     )
     return total, session.scalars(page).all()
+
+
+def delete_predictions(session: Session) -> None:
+    session.execute(delete(PredictionRecord))
+    session.commit()
