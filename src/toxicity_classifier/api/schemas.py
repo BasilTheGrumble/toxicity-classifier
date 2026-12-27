@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -41,6 +42,20 @@ class ForwardResponse(BaseModel):
     is_toxic: bool = Field(description="Обнаружен хотя бы один тип токсичности")
     labels: tuple[str, ...] = Field(description="Метки, прошедшие порог классификации")
     probabilities: dict[str, float] = Field(description="Вероятности по всем меткам")
+
+
+class HistoryItem(ForwardResponse):
+    id: int = Field(description="Идентификатор предсказания")
+    created_at: datetime = Field(description="Дата и время предсказания")
+    text: str = Field(description="Исходный комментарий")
+    model_version: str = Field(description="Версия модели при обработке комментария")
+
+
+class HistoryResponse(BaseModel):
+    total: int = Field(description="Количество записей после фильтрации до пагинации")
+    limit: int = Field(description="Максимальное количество записей на странице")
+    offset: int = Field(description="Количество пропускаемых записей")
+    items: list[HistoryItem] = Field(description="Предсказания от новых к старым")
 
 
 class TokenRequest(BaseModel):

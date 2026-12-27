@@ -1,16 +1,23 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from toxicity_classifier.api.dependencies import get_classifier, get_session, get_settings
+from toxicity_classifier.api.dependencies import (
+    get_classifier,
+    get_current_user,
+    get_session,
+    get_settings,
+)
 from toxicity_classifier.api.schemas import (
     ErrorResponse,
     ForwardRequest,
     ForwardResponse,
+    HistoryItem,
+    HistoryResponse,
 )
 from toxicity_classifier.config import Settings
-from toxicity_classifier.db.predictions import save_prediction
+from toxicity_classifier.db.predictions import HistoryCategory, list_predictions, save_prediction
 from toxicity_classifier.services.inference import ToxicityClassifier
 
 router = APIRouter(tags=["Предсказания"])
@@ -45,3 +52,43 @@ def forward(
         prediction=prediction,
     )
     return response
+
+
+@router.get(
+    "/history",
+    summary="Получить историю предсказаний",
+    description=(
+        "Общая история для viewer и admin. Сначала выводятся новые записи. "
+        "Без фильтра возвращаются все категории."
+    ),
+    dependencies=[Depends(get_current_user)],
+    responses={
+        401: {"model": ErrorResponse, "description": "Требуется действительный токен"},
+        503: {"model": ErrorResponse, "description": "База данных недоступна"},
+    },
+)
+def get_history(
+    response: Response,
+    session: Annotated[Session, Depends(get_session)],
+    category: Annotated[
+        HistoryCategory | None,
+        Query(description="toxic - есть метки, neutral - нет меток, иначе поиск по метке"),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100, description="Размер страницы")] = 20,
+    offset: Annotated[int, Query(ge=0, description="Сколько записей пропустить")] = 0,
+) -> HistoryResponse:
+    total, records = list_predictions(session, category=category, limit=limit, offset=offset)
+    items = [
+        HistoryItem(
+            id=record.id,
+            created_at=record.created_at,
+            text=record.text,
+            model_version=record.model_version,
+            is_toxic=bool(record.labels),
+            labels=tuple(record.labels),
+            probabilities=record.probabilities,
+        )
+        for record in records
+    ]
+    response.headers["Cache-Control"] = "no-store"
+    return HistoryResponse(total=total, limit=limit, offset=offset, items=items)
