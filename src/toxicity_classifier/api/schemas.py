@@ -73,3 +73,32 @@ class TokenResponse(BaseModel):
 class UserResponse(BaseModel):
     username: str
     role: UserRole
+
+
+class LabelCounts(BaseModel):
+    insult: int = Field(ge=0, description="Комментарии с оскорблением")
+    threat: int = Field(ge=0, description="Комментарии с угрозой")
+    obscenity: int = Field(ge=0, description="Комментарии с нецензурной лексикой")
+
+
+class PredictionStats(BaseModel):
+    total: int = Field(ge=0, description="Всего предсказаний в истории")
+    toxic: int = Field(ge=0, description="Комментарии хотя бы с одной меткой")
+    neutral: int = Field(ge=0, description="Комментарии без меток")
+    labels: LabelCounts = Field(description="Один комментарий может иметь несколько меток")
+
+
+class ResponseTimeStats(BaseModel):
+    window_size: int = Field(gt=0, description="Максимальное число последних замеров")
+    count: int = Field(ge=0, description="Число замеров в окне")
+    mean: float | None = Field(ge=0, description="Среднее время ответа в мс")
+    p50: float | None = Field(ge=0, description="Медиана в мс")
+    p95: float | None = Field(ge=0, description="95-й процентиль в мс")
+    p99: float | None = Field(ge=0, description="99-й процентиль в мс")
+
+
+class StatsResponse(BaseModel):
+    predictions: PredictionStats = Field(description="Все предсказания в текущей истории")
+    response_time_ms: ResponseTimeStats = Field(
+        description="Время обработки успешных POST /forward в текущем процессе"
+    )

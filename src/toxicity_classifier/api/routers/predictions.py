@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from toxicity_classifier.api.dependencies import (
     get_classifier,
     get_current_user,
+    get_response_times,
     get_session,
     get_settings,
     require_admin,
@@ -16,11 +17,16 @@ from toxicity_classifier.api.schemas import (
     ForwardResponse,
     HistoryItem,
     HistoryResponse,
+    LabelCounts,
+    PredictionStats,
+    StatsResponse,
 )
+from toxicity_classifier.api.timing import WINDOW_SIZE, ResponseTimes
 from toxicity_classifier.config import Settings
 from toxicity_classifier.db.predictions import (
     HistoryCategory,
     delete_predictions,
+    get_prediction_counts,
     list_predictions,
     save_prediction,
 )
@@ -127,3 +133,43 @@ async def validate_delete_request(request: Request) -> None:
 )
 def delete_history(session: Annotated[Session, Depends(get_session)]) -> None:
     delete_predictions(session)
+
+
+@router.get(
+    "/stats",
+    summary="Получить статистику предсказаний и времени ответа",
+    description=(
+        "Доступно viewer и admin. Счётчики охватывают всю текущую историю. "
+        "У комментария может быть несколько меток. "
+        "Время измеряется от входа в middleware до готовности ответа POST /forward "
+        "с кодом 200, включая запись в БД. "
+        f"Учитываются последние {WINDOW_SIZE} замеров текущего процесса. "
+        "DELETE /history очищает только историю. Перезапуск сбрасывает только замеры. "
+        "Без замеров среднее и квантили равны null."
+    ),
+    dependencies=[Depends(get_current_user)],
+    responses={
+        401: {"model": ErrorResponse, "description": "Требуется действительный токен"},
+        503: {"model": ErrorResponse, "description": "База данных недоступна"},
+    },
+)
+def get_stats(
+    response: Response,
+    session: Annotated[Session, Depends(get_session)],
+    response_times: Annotated[ResponseTimes, Depends(get_response_times)],
+) -> StatsResponse:
+    counts = get_prediction_counts(session)
+    response.headers["Cache-Control"] = "no-store"
+    return StatsResponse(
+        predictions=PredictionStats(
+            total=counts.total,
+            toxic=counts.toxic,
+            neutral=counts.neutral,
+            labels=LabelCounts(
+                insult=counts.insult,
+                threat=counts.threat,
+                obscenity=counts.obscenity,
+            ),
+        ),
+        response_time_ms=response_times.stats(),
+    )

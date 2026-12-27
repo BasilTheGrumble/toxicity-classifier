@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import exc
 from sqlalchemy.orm import Session, sessionmaker
 
+from toxicity_classifier.api.timing import ResponseTimes
 from toxicity_classifier.config import AuthSettings, Settings
 from toxicity_classifier.db.models import UserRecord, UserRole
 from toxicity_classifier.db.users import get_user_by_id
@@ -34,6 +35,11 @@ async def get_classifier(request: Request) -> ToxicityClassifier:
         )
 
     return classifier
+
+
+async def get_response_times(request: Request) -> ResponseTimes:
+    response_times: ResponseTimes = request.app.state.response_times
+    return response_times
 
 
 def get_session(request: Request) -> Iterator[Session]:

@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 
 from sqlalchemy import delete, func, select
@@ -14,6 +15,16 @@ class HistoryCategory(StrEnum):
     INSULT = "insult"
     THREAT = "threat"
     OBSCENITY = "obscenity"
+
+
+@dataclass(frozen=True)
+class PredictionCounts:
+    total: int
+    toxic: int
+    neutral: int
+    insult: int
+    threat: int
+    obscenity: int
 
 
 def check_predictions_table(session: Session) -> None:
@@ -69,3 +80,16 @@ def list_predictions(
 def delete_predictions(session: Session) -> None:
     session.execute(delete(PredictionRecord))
     session.commit()
+
+
+def get_prediction_counts(session: Session) -> PredictionCounts:
+    labels = PredictionRecord.labels
+    query = select(
+        func.count().label("total"),
+        func.count().filter(func.cardinality(labels) > 0).label("toxic"),
+        func.count().filter(func.cardinality(labels) == 0).label("neutral"),
+        func.count().filter(labels.contains(["insult"])).label("insult"),
+        func.count().filter(labels.contains(["threat"])).label("threat"),
+        func.count().filter(labels.contains(["obscenity"])).label("obscenity"),
+    ).select_from(PredictionRecord)
+    return PredictionCounts(**session.execute(query).mappings().one())
