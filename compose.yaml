@@ -20,5 +20,33 @@ services:
       retries: 10
       start_period: 10s
 
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TOXICITY_DB_HOST: db
+      TOXICITY_DB_PORT: "5432"
+      TOXICITY_DB_NAME: ${TOXICITY_DB_NAME:?Set TOXICITY_DB_NAME}
+      TOXICITY_DB_USER: ${TOXICITY_DB_USER:?Set TOXICITY_DB_USER}
+      TOXICITY_DB_PASSWORD: ${TOXICITY_DB_PASSWORD:?Set TOXICITY_DB_PASSWORD}
+      TOXICITY_AUTH_JWT_SECRET: ${TOXICITY_AUTH_JWT_SECRET:?Set TOXICITY_AUTH_JWT_SECRET}
+      TOXICITY_AUTH_TOKEN_TTL_MINUTES: ${TOXICITY_AUTH_TOKEN_TTL_MINUTES:-30}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import urlopen
+          urlopen("http://127.0.0.1:8000/health", timeout=3).close()
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   pgdata:
