@@ -78,7 +78,7 @@ class UserResponse(BaseModel):
 class LabelCounts(BaseModel):
     insult: int = Field(ge=0, description="Комментарии с оскорблением")
     threat: int = Field(ge=0, description="Комментарии с угрозой")
-    obscenity: int = Field(ge=0, description="Комментарии с нецензурной лексикой")
+    obscenity: int = Field(ge=0, description="Комментарии с непристойными высказываниями")
 
 
 class PredictionStats(BaseModel):
